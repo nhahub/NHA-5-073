@@ -5,11 +5,11 @@
 **Multi-agent AI platform for FMCG distribution and retail.**
 AI prepares the decision. A manager approves it. It is applied exactly once.
 
-![Python](https://img.shields.io/badge/Python-3.14-2B2D31?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-modular_monolith-6B7F4E?logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.14-2B2D31)
+![FastAPI](https://img.shields.io/badge/FastAPI-modular_monolith-6B7F4E)
 ![LangGraph](https://img.shields.io/badge/LangGraph-orchestrator-B07A3B)
-![Next.js](https://img.shields.io/badge/Next.js-15-2B2D31?logo=nextdotjs&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker_Compose-one_command-4F6272?logo=docker&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-15-2B2D31)
+![Docker](https://img.shields.io/badge/Docker_Compose-one_command-4F6272)
 
 DEPI capstone · AI & Data Science track · Team **NHA-5-073**
 
