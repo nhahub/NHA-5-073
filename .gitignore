@@ -1,18 +1,42 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
 .pytest_cache/
-.ipynb_checkpoints/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 
-# Secrets and local config
-.env
+# Local caches (fastembed models, etc.)
+.cache/
 
-# OS / editor
-.DS_Store
-.vscode/
+# Runtime data
+*.log
+data/qdrant/
+data/postgres/
+data/redis/
+data/grafana/
+data/prometheus/
+
+# Frontend
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+
+# IDE / OS
 .idea/
-
-# Large generated files (share these another way)
-faiss_index/
+.vscode/
+.DS_Store
+Thumbs.db
