@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -22,6 +23,13 @@ from qdrant_client.models import (
 from app.auth.dependencies import Principal
 from app.core.errors import DependencyUnavailableError, ValidationError
 from app.core.logging import get_logger
+from app.observability.metrics import (
+    RAG_EMPTY,
+    RAG_RESULTS,
+    RAG_SEARCH_DURATION,
+    RAG_SEARCHES,
+    RAG_TOP_SCORE,
+)
 from app.rag.chunking import Chunk
 from app.rag.documents import DocumentCategory
 from app.rag.embeddings import EmbeddingProvider
@@ -198,6 +206,7 @@ class QdrantVectorStore:
     ) -> list[RetrievedChunk]:
         if not query.strip() or top_k < 1:
             raise ValidationError("Search query and top_k must be valid")
+        started = time.perf_counter()
         query_vector = await asyncio.to_thread(self.embeddings.embed_query, query)
         visibility = self._visibility_filter(principal)
         query_filter: Filter = visibility
@@ -242,6 +251,13 @@ class QdrantVectorStore:
                     score=float(point.score),
                 )
             )
+        RAG_SEARCHES.labels(category.value if category else "all").inc()
+        RAG_SEARCH_DURATION.observe(time.perf_counter() - started)
+        RAG_RESULTS.observe(len(chunks))
+        if chunks:
+            RAG_TOP_SCORE.observe(max(chunk.score for chunk in chunks))
+        else:
+            RAG_EMPTY.inc()
         logger.info(
             "rag_retrieval",
             extra={"count": len(chunks), "category": category.value if category else "all"},

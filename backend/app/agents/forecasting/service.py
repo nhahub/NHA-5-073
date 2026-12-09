@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
@@ -53,9 +54,10 @@ class ForecastingService:
         product_id: uuid.UUID | None = None,
         retailer_id: uuid.UUID | None = None,
         horizon_days: int | None = None,
+        product_ids: Sequence[uuid.UUID] | None = None,
     ) -> ForecastResult:
         horizon = self._validate_horizon(horizon_days)
-        products = await self._products(product_id)
+        products = await self._products(product_id, product_ids)
         if not products:
             raise ResourceNotFoundError("Product does not exist")
 
@@ -65,8 +67,11 @@ class ForecastingService:
             retailer_id=retailer_id,
             limit=100_000,
         )
+        wanted = {item.id for item in products}
         by_product: dict[uuid.UUID, list[tuple[date, float]]] = defaultdict(list)
         for sale in sales:
+            if product_id is None and sale.product_id not in wanted:
+                continue  # only keep sales of the products being forecast
             by_product[sale.product_id].append((sale.sold_on, float(sale.quantity)))
 
         forecasts: list[ProductForecast] = []
@@ -88,7 +93,7 @@ class ForecastingService:
         return ForecastResult(
             generated_at=datetime.now(timezone.utc),
             horizon_days=horizon,
-            scope=self._scope_label(product_id, retailer_id),
+            scope=self._scope_label(product_id, retailer_id, selected=bool(product_ids)),
             products=forecasts,
             total_predicted_units=round(float(total), 2),
             warnings=warnings,
@@ -101,9 +106,16 @@ class ForecastingService:
             raise ValidationError("horizon_days must be between 1 and 365")
         return value
 
-    async def _products(self, product_id: uuid.UUID | None) -> list[object]:
+    async def _products(
+        self, product_id: uuid.UUID | None, product_ids: Sequence[uuid.UUID] | None = None
+    ) -> list[object]:
         if product_id is not None:
             return [await self.business.product(product_id)]
+        if product_ids:
+            # Products the question named: chosen first, then capped, so a category such as
+            # "snacks" is forecast even when it sorts after the first N products by SKU.
+            chosen = [await self.business.product(item) for item in dict.fromkeys(product_ids)]
+            return chosen[: self.settings.forecast_max_products]
         return list(
             await self.business.products(
                 limit=max(200, self.settings.forecast_max_products * 2)
@@ -111,7 +123,11 @@ class ForecastingService:
         )[: self.settings.forecast_max_products]
 
     @staticmethod
-    def _scope_label(product_id: uuid.UUID | None, retailer_id: uuid.UUID | None) -> str:
+    def _scope_label(
+        product_id: uuid.UUID | None, retailer_id: uuid.UUID | None, selected: bool = False
+    ) -> str:
+        if selected and product_id is None:
+            return "selected-products" + (f"/retailer:{retailer_id}" if retailer_id else "")
         if product_id is not None and retailer_id is not None:
             return f"product:{product_id}/retailer:{retailer_id}"
         if product_id is not None:

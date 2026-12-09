@@ -62,5 +62,41 @@ def register_middleware(app: FastAPI) -> None:
             user_id_var.set("-")
 
 
-def metrics_response() -> Response:
+async def metrics_response() -> Response:
+    # Refresh the health gauges on every scrape, so they are right even when nobody
+    # has opened /health/ready since the API started. Each check has a 1-second
+    # limit and any error just sets the gauge to 0, so /metrics never fails or hangs.
+    import asyncio
+
+    from sqlalchemy import text
+
+    from app.core.config import get_settings
+    from app.db.session import get_session_factory
+    from app.observability.metrics import DB_HEALTH, REDIS_HEALTH
+
+    async def check_database() -> None:
+        async with get_session_factory()() as session:
+            await session.execute(text("SELECT 1"))
+
+    async def check_redis() -> None:
+        from redis.asyncio import Redis
+
+        client = Redis.from_url(get_settings().redis_url, socket_connect_timeout=1)
+        try:
+            await client.ping()
+        finally:
+            await client.aclose()
+
+    try:
+        await asyncio.wait_for(check_database(), timeout=1)
+        DB_HEALTH.set(1)
+    except Exception:
+        DB_HEALTH.set(0)
+
+    try:
+        await asyncio.wait_for(check_redis(), timeout=1)
+        REDIS_HEALTH.set(1)
+    except Exception:
+        REDIS_HEALTH.set(0)
+
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

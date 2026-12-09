@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
+
 from celery import Celery
+from celery.signals import worker_ready
 
 from app.core.config import get_settings
 
@@ -44,3 +47,20 @@ celery_app.conf.beat_schedule = {
     }
 }
 celery_app.set_current()
+
+
+@worker_ready.connect
+def _start_metrics_server(**_kwargs) -> None:
+    """Expose the worker's metrics (agents, LLM, RAG, tasks) to Prometheus.
+
+    Celery runs tasks in child processes, so metrics are kept in files
+    (PROMETHEUS_MULTIPROC_DIR) and combined here. Does nothing if that
+    variable is not set (for example in local tests).
+    """
+    if not os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        return
+    from prometheus_client import CollectorRegistry, multiprocess, start_http_server
+
+    registry = CollectorRegistry()
+    multiprocess.MultiProcessCollector(registry)
+    start_http_server(int(os.environ.get("WORKER_METRICS_PORT", "9100")), registry=registry)

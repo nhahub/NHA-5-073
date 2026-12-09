@@ -130,9 +130,8 @@ def _state_intent(state: OrchestratorState) -> list[str]:
     # Retailer Agent; if no deterministic agent is left, the Retailer answers.
     deterministic = [s for s in allowed if s != AgentSlug.RETAILER.value]
     detected = deterministic or [AgentSlug.RETAILER.value]
-    if AgentSlug.INVENTORY.value in detected and AgentSlug.FORECASTING.value not in detected:
-        # Inventory recommendations are derived from a forecast.
-        detected.insert(0, AgentSlug.FORECASTING.value)
+    # InventoryService builds its own forecast, so Forecasting is not added in front of it.
+    # (Adding it only repeated the same forecast block in every stock answer.)
     return list(dict.fromkeys(detected))
 
 

@@ -8,6 +8,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.base import AgentRequest, AgentResult, BaseAgent, Citation
+from app.agents.question import parse_target_date
 from app.agents.routing.schemas import RoutingPlan
 from app.agents.routing.service import RoutingService
 from app.chat.enums import AgentSlug
@@ -29,6 +30,9 @@ class RoutingAgent(BaseAgent):
                 planned_date = date.fromisoformat(value)
             except ValueError as exc:
                 raise ValidationError("planned_date must be an ISO date (YYYY-MM-DD)") from exc
+        else:
+            # "tomorrow" or an ISO date in the question; otherwise the service default (today).
+            planned_date = parse_target_date(request.question)
         result = await self.service.optimize(request.principal, planned_date=planned_date)
         return self._to_agent_result(request, result)
 

@@ -73,6 +73,17 @@ test("messageBlocks: bullets, numbered list and paragraph", () => {
   ]);
 });
 
+test("messageBlocks: blank lines between items keep one list", () => {
+  assert.deepEqual(messageBlocks("1. A\n\n2. B\n\n3. C"), [
+    { type: "ol", items: ["A", "B", "C"] },
+  ]);
+  // a blank line followed by normal text still ends the list
+  assert.deepEqual(messageBlocks("1. A\n\nSome text"), [
+    { type: "ol", items: ["A"] },
+    { type: "p", text: "Some text" },
+  ]);
+});
+
 test("messageBlocks: markdown table", () => {
   const out = messageBlocks("| Product | Price |\n|---|---|\n| BAK-001 | 3.47 |\n| BAK-002 | 5.10 |");
   assert.deepEqual(out, [
