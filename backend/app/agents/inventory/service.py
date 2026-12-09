@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -39,6 +40,7 @@ class InventoryService:
         product_id: uuid.UUID | None = None,
         retailer_id: uuid.UUID | None = None,
         horizon_days: int | None = None,
+        product_ids: Sequence[uuid.UUID] | None = None,
     ) -> InventoryResult:
         horizon = horizon_days or self.settings.forecast_horizon_days
         if forecast is None:
@@ -47,10 +49,15 @@ class InventoryService:
                 product_id=product_id,
                 retailer_id=retailer_id,
                 horizon_days=horizon,
+                product_ids=product_ids,
             )
         horizon = forecast.horizon_days
+        wanted_ids = set(product_ids or ())
         selected = [
-            item for item in forecast.products if product_id is None or item.product_id == product_id
+            item
+            for item in forecast.products
+            if (product_id is None or item.product_id == product_id)
+            and (not wanted_ids or item.product_id in wanted_ids)
         ]
         inventory = await self.business.inventory(principal, product_id=product_id)
         available_by_product: dict[uuid.UUID, int] = defaultdict(int)

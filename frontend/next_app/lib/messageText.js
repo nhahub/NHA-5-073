@@ -104,6 +104,12 @@ export function messageBlocks(text) {
         if (items.length && /^\s{2,}\S/.test(lines[i]) && !BULLET.test(lines[i]) && !NUMBERED.test(lines[i])) {
           items[items.length - 1] += " " + lines[i].trim(); i += 1; continue;
         }
+        // blank lines between items: keep the same list if the next text line is another item
+        if (!lines[i].trim()) {
+          let next = i + 1;
+          while (next < lines.length && !lines[next].trim()) next += 1;
+          if (next < lines.length && rx.test(lines[next])) { i = next; continue; }
+        }
         break;
       }
       blocks.push({ type: kind, items });

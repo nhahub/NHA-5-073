@@ -103,7 +103,12 @@ services:
         condition: service_completed_successfully
     volumes:
       - fastembed_cache:/cache/fastembed
-    command: celery -A app.workers.celery_app worker -Q orchestration,ingestion,maintenance -l info --concurrency 2
+    # PROMETHEUS_MULTIPROC_DIR is exported here (not under "environment:") so the
+    # shared backend-env block keeps its DATABASE_URL, REDIS_URL, etc.
+    command: >
+      sh -c "mkdir -p /tmp/prom_multiproc && rm -f /tmp/prom_multiproc/*
+      && export PROMETHEUS_MULTIPROC_DIR=/tmp/prom_multiproc
+      && exec celery -A app.workers.celery_app worker -Q orchestration,ingestion,maintenance -l info --concurrency 2"
 
   beat:
     build:

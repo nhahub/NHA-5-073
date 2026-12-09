@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -37,21 +38,28 @@ class PricingService:
         *,
         product_id: uuid.UUID | None = None,
         proposed_price: Decimal | None = None,
+        product_ids: Sequence[uuid.UUID] | None = None,
     ) -> PricingResult:
         principal.require_role(ANALYST_ROLES)
-        products = (
-            [await self.business.product(product_id)]
-            if product_id is not None
-            else list(
+        selected_ids = list(dict.fromkeys(product_ids or ())) if product_id is None else []
+        if product_id is not None:
+            products = [await self.business.product(product_id)]
+        elif selected_ids:
+            # Products the question named (a SKU, a product name or a category).
+            products = [await self.business.product(item) for item in selected_ids]
+            products = products[: self.settings.pricing_review_max_products]
+        else:
+            products = list(
                 await self.business.products(
                     limit=max(200, self.settings.pricing_review_max_products * 2)
                 )
             )[: self.settings.pricing_review_max_products]
-        )
         if not products:
             raise ResourceNotFoundError("Product does not exist")
 
-        forecast = await self.forecasting.forecast(principal, product_id=product_id)
+        forecast = await self.forecasting.forecast(
+            principal, product_id=product_id, product_ids=selected_ids or None
+        )
         forecast_units = {
             item.product_id: sum(point.predicted_units for point in item.points)
             for item in forecast.products
@@ -130,7 +138,13 @@ class PricingService:
 
         return PricingResult(
             generated_at=datetime.now(timezone.utc),
-            scope=f"product:{product_id}" if product_id else "all-scoped-products",
+            scope=(
+                f"product:{product_id}"
+                if product_id
+                else "selected-products"
+                if selected_ids
+                else "all-scoped-products"
+            ),
             min_margin_pct=self.settings.min_profit_margin_pct,
             max_discount_pct=self.settings.max_discount_pct,
             reviews=reviews,

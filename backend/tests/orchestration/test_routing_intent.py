@@ -53,7 +53,8 @@ def _intent(message: str, role: RoleName) -> list[str]:
         ("Plan delivery routes for today's orders.", [ROUTING]),
         ("Review pricing for all products.", [PRICING]),
         ("What is the price of BAK-002?", [PRICING]),
-        ("Check stock for my products", [FORECASTING, INVENTORY]),
+        # Inventory builds its own forecast, so Forecasting is no longer added in front of it.
+        ("Check stock for my products", [INVENTORY]),
         ("Forecast demand for product orders next month", [FORECASTING]),
         ("خطط مسارات التوصيل لليوم", [ROUTING]),
     ],

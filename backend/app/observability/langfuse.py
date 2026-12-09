@@ -79,8 +79,8 @@ def observed(
         return observe(
             name=name,
             as_type=as_type,  # type: ignore[arg-type]
-            capture_input=False,
-            capture_output=False,
+            capture_input=True,
+            capture_output=True,
         )(func)
 
     return decorator
